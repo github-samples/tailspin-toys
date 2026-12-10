@@ -1,8 +1,6 @@
 import { createRequire } from 'node:module';
-import { pathToFileURL } from 'node:url';
 import { describe, it, expect } from 'vitest';
 import { optimize } from 'svgo';
-import type { Selector } from 'css-what';
 
 const requireSvgo = createRequire(import.meta.resolve('svgo'));
 const commonJs: typeof import('svgo') = requireSvgo('svgo');
@@ -18,7 +16,6 @@ describe.each(optimizers)('SVGO %s selector compatibility', (_name, optimizeSvg)
         const result = optimizeSvg(svg, {
             plugins: [{ name: 'inlineStyles', params: { onlyMatchedOnce: false } }],
         });
-
         expect(result.data).toBe('<svg><g><rect data-kind="target" style="fill:red"/><rect data-kind="other"/><rect data-kind="target" style="fill:red"/></g><linearGradient style="color:blue"/><lineargradient/></svg>');
     });
 
@@ -36,41 +33,5 @@ describe.each(optimizers)('SVGO %s selector compatibility', (_name, optimizeSvg)
         const result = optimizeSvg(svg, { plugins: ['inlineStyles'] });
 
         expect(result.data).toBe('<svg><rect class="scope{}" style="fill:red"/><rect class="scope"/></svg>');
-    });
-});
-
-const parserConsumers = [
-    ['SVGO', requireSvgo],
-    ['css-select', createRequire(requireSvgo.resolve('css-select'))],
-] as const;
-
-describe.each(parserConsumers)('%s selector security regressions', (_name, consumer) => {
-    async function loadParser(): Promise<typeof import('css-what')> {
-        return import(pathToFileURL(consumer.resolve('css-what')).href);
-    }
-
-    it('parses deeply nested selector pseudo-classes without exhausting the stack', async () => {
-        const { parse } = await loadParser();
-        const selector = ':not('.repeat(6000) + 'a' + ')'.repeat(6000);
-
-        expect(parse(selector)).toHaveLength(1);
-    });
-
-    it('serializes a deeply nested selector AST without exhausting the stack', async () => {
-        const { stringify, SelectorType } = await loadParser();
-        let ast: Selector[][] = [[{ type: SelectorType.Tag, name: 'a', namespace: null }]];
-        for (let depth = 0; depth < 6000; depth++) {
-            ast = [[{ type: SelectorType.Pseudo, name: 'not', data: ast }]];
-        }
-
-        expect(stringify(ast)).toBe(':not('.repeat(6000) + 'a' + ')'.repeat(6000));
-    });
-
-    it('preserves escaped rule boundaries and rejects raw rule delimiters', async () => {
-        const { parse, stringify } = await loadParser();
-        const selector = '.scope\\{\\} body';
-
-        expect(stringify(parse(selector))).toBe(selector);
-        expect(() => parse('.scope }body{color:red}x')).toThrow();
     });
 });

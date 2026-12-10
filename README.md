@@ -35,8 +35,6 @@ npx playwright install chromium   # only needed to run the E2E tests
 
 Cloud dependency installation uses [public npm](https://registry.npmjs.org/). GitHub Actions and Copilot setup set `NPM_CONFIG_REGISTRY` to public npm. Committed lockfiles must contain only public npm tarball URLs; CI rejects other tarball origins.
 
-SVG optimization uses SVGO-scoped overrides for `css-select` 7.0.0 and patched `css-what` 8.1.0 in [`package.json`](package.json). [SVG regression tests](src/lib/svgo.test.ts) cover ESM/CommonJS optimization, selector matching, nesting and escaping.
-
 ## Launch the site
 
 ```bash

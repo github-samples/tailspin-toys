@@ -70,7 +70,6 @@ This is a crowdfunding platform for games with a developer theme. The applicatio
 ## npm Commands
 
 - Use public npm (`https://registry.npmjs.org/`) for cloud dependency operations. Keep committed lockfile tarball URLs on public npm, and reject other origins in CI.
-- Keep the SVGO-scoped `css-select` and `css-what` overrides together; verify SVG selector compatibility and security regressions with `src/lib/svgo.test.ts` when updating them.
 - Development commands are defined in `package.json`. They run Astro for the site and TypeScript tasks in `db/` for database setup.
 - **Skills take precedence.** Before running a command directly, check whether a skill covers the task (e.g. the `quality-checks` skill wraps unit tests, lint, and type checks). If one applies, follow it.
 - Key npm scripts:
