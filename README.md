@@ -24,7 +24,7 @@ The [weekly cloud workflow](.github/workflows/weekly-workshop-triage.md) runs ev
 
 ## Getting started
 
-Install dependencies once with [Node.js LTS](https://nodejs.org/), version 22.23.4 or later:
+Install dependencies once with [Node.js LTS](https://nodejs.org/), version 26.3.0 or later:
 
 ```bash
 npm ci
