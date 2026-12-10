@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
-import { createClient } from "@libsql/client";
+import { DatabaseSync } from "node:sqlite";
 import { CanvasError, createCanvas, joinSession } from "@github/copilot-sdk/extension";
 
 const servers = new Map();
@@ -113,14 +113,22 @@ function normalizeValue(value) {
 }
 
 async function executeQuery(url, query) {
-    const client = createClient({ url });
+    if (!url.startsWith("file:")) {
+        throw new Error("DATABASE_URL must be a local file: URL.");
+    }
+    const path = url.startsWith("file://") ? fileURLToPath(url) : url.slice("file:".length);
+    if (!path) {
+        throw new Error("DATABASE_URL must include a database file path.");
+    }
+    const client = new DatabaseSync(path, { readOnly: true });
     try {
-        const result = await client.execute(query);
-        const columns = result.columns;
-        const rows = result.rows.slice(0, MAX_DISPLAY_ROWS).map((row) =>
+        const statement = client.prepare(query);
+        const columns = statement.columns().map((column) => column.name);
+        const result = statement.all();
+        const rows = result.slice(0, MAX_DISPLAY_ROWS).map((row) =>
             Object.fromEntries(columns.map((column) => [column, normalizeValue(row[column])])),
         );
-        return { columns, rows, truncated: result.rows.length > MAX_DISPLAY_ROWS };
+        return { columns, rows, truncated: result.length > MAX_DISPLAY_ROWS };
     } finally {
         client.close();
     }
@@ -336,7 +344,7 @@ await joinSession({
                     },
                     handler: async (ctx) => {
                         try {
-                            return executeQuery(databaseUrl(), validateReadOnlyQuery(ctx.input?.query));
+                            return await executeQuery(databaseUrl(), validateReadOnlyQuery(ctx.input?.query));
                         } catch (error) {
                             throw new CanvasError("database_query_invalid", error instanceof Error ? error.message : "The query is invalid.");
                         }
