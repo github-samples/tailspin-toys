@@ -13,13 +13,13 @@ const optimizers: [string, typeof optimize][] = [
 
 describe.each(optimizers)('SVGO %s selector compatibility', (_name, optimizeSvg) => {
     it('inlines structural and attribute selectors without losing SVG case sensitivity', () => {
-        const svg = '<svg><style>g > rect:first-child[data-kind="target"]{fill:red}linearGradient{color:blue}</style><g><rect data-kind="target"/><rect data-kind="other"/></g><linearGradient/><lineargradient/></svg>';
+        const svg = '<svg><style>g > rect:nth-child(odd)[data-kind="target"]{fill:red}linearGradient{color:blue}</style><g><rect data-kind="target"/><rect data-kind="other"/><rect data-kind="target"/></g><linearGradient/><lineargradient/></svg>';
 
         const result = optimizeSvg(svg, {
             plugins: [{ name: 'inlineStyles', params: { onlyMatchedOnce: false } }],
         });
 
-        expect(result.data).toBe('<svg><g><rect data-kind="target" style="fill:red"/><rect data-kind="other"/></g><linearGradient style="color:blue"/><lineargradient/></svg>');
+        expect(result.data).toBe('<svg><g><rect data-kind="target" style="fill:red"/><rect data-kind="other"/><rect data-kind="target" style="fill:red"/></g><linearGradient style="color:blue"/><lineargradient/></svg>');
     });
 
     it('removes CSS-hidden elements while preserving visible descendants of hidden groups', () => {
