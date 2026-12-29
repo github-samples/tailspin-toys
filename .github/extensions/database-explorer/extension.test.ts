@@ -1,9 +1,9 @@
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 interface QueryResult {
     columns: string[];
@@ -38,6 +38,66 @@ await import('./extension.mjs');
 const canvas = host.joinSession.mock.calls[0][0].canvases[0];
 const runQuery = canvas.actions.find((action) => action.name === 'run_query')!;
 const instance = { instanceId: 'read-only-test' };
+
+describe('Database Explorer default database', () => {
+    let directory: string;
+    let defaultCanvas: CanvasDefinition;
+    const defaultInstance = { instanceId: 'default-database-test' };
+
+    beforeAll(async () => {
+        directory = mkdtempSync(join(tmpdir(), 'database-explorer-default-'));
+        const extensionDirectory = join(directory, '.github', 'extensions', 'database-explorer');
+        mkdirSync(extensionDirectory, { recursive: true });
+        const extensionPath = join(extensionDirectory, 'extension.mjs');
+        copyFileSync(new URL('./extension.mjs', import.meta.url), extensionPath);
+        const fixture = new DatabaseSync(join(directory, 'tailspin.db'));
+        try {
+            fixture.exec("CREATE TABLE games (title TEXT); INSERT INTO games VALUES ('Default game');");
+        } finally {
+            fixture.close();
+        }
+        await import(/* @vite-ignore */ pathToFileURL(extensionPath).href);
+        defaultCanvas = host.joinSession.mock.calls.at(-1)![0].canvases[0];
+    });
+
+    beforeEach(() => {
+        vi.stubEnv('DATABASE_URL', undefined);
+    });
+
+    afterEach(async () => {
+        await defaultCanvas.onClose(defaultInstance);
+        vi.unstubAllEnvs();
+    });
+
+    afterAll(() => {
+        rmSync(directory, { recursive: true, force: true });
+    });
+
+    it.each(['canvas', 'HTTP'] as const)('reads the project-root database through %s without DATABASE_URL', async (entrypoint) => {
+        let result: QueryResult;
+        if (entrypoint === 'canvas') {
+            const action = defaultCanvas.actions.find((action) => action.name === 'run_query')!;
+            result = await action.handler({ input: { query: 'SELECT title FROM games' } });
+        } else {
+            const { url } = await defaultCanvas.open(defaultInstance);
+            const tables = await fetch(new URL('api/tables', url));
+            expect(tables.status).toBe(200);
+            expect((await tables.json()).rows).toEqual([{ name: 'games', type: 'table' }]);
+            const response = await fetch(new URL('api/query', url), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ query: 'SELECT title FROM games' }),
+            });
+            expect(response.status).toBe(200);
+            result = await response.json();
+        }
+        expect(result).toEqual({
+            columns: ['title'],
+            rows: [{ title: 'Default game' }],
+            truncated: false,
+        });
+    });
+});
 
 describe.each(['canvas', 'HTTP'] as const)('Database Explorer %s queries', (entrypoint) => {
     let directory: string;
