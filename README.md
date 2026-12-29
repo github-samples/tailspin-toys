@@ -64,6 +64,8 @@ npm run db:setup      # migrate + seed (run automatically by predev/prebuild)
 npm run db:export     # write the seeded catalog to db/catalog.json
 ```
 
+The Copilot Database Explorer canvas opens the project-root `tailspin.db` by default after `npm run db:setup`. It honors an explicit `DATABASE_URL` pointing to a local `file:` URL and opens the database read-only.
+
 > [!NOTE]
 > Seeding is idempotent — it skips games that already exist (matched by title) rather than reconciling changed rows. CI always starts from a clean database, so it reflects `games.csv` exactly. Locally, if you edit or remove rows in `games.csv`, delete `tailspin.db` and re-run `npm run db:setup` to fully regenerate.
 
